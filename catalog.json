@@ -1,0 +1,149 @@
+{
+  "roots": [],
+  "games": [
+    {
+      "title": "ANIMAL WELL",
+      "zh": "动物井",
+      "genre": "探索解谜",
+      "dev": "Billy Basso",
+      "appid": "813230",
+      "cover": "813230-cover.webp",
+      "steam": 95,
+      "count": 23117,
+      "steamSource": "Steam 商店",
+      "box": 9.7,
+      "boxCount": 3056,
+      "boxSource": "小黑盒游戏页",
+      "boxUrl": "https://api.xiaoheihe.cn/game/get_game_detail_share/?steam_appid=813230",
+      "paths": [
+        "ANIMAL WELL.exe"
+      ]
+    },
+    {
+      "title": "COCOON",
+      "zh": "茧",
+      "genre": "空间解谜",
+      "dev": "Geometric Interactive",
+      "appid": "1497440",
+      "cover": "1497440-cover.webp",
+      "steam": 94,
+      "count": 8138,
+      "steamSource": "Steam 商店",
+      "box": 9.4,
+      "boxCount": 830,
+      "boxSource": "小黑盒游戏页",
+      "boxUrl": "https://api.xiaoheihe.cn/game/get_game_detail_share/?steam_appid=1497440",
+      "paths": [
+        "universe.exe"
+      ]
+    },
+    {
+      "title": "Thronefall",
+      "zh": "王权陨落",
+      "genre": "极简策略",
+      "dev": "GrizzlyGames",
+      "appid": "2239150",
+      "cover": "2239150-cover.webp",
+      "steam": 96,
+      "count": 23383,
+      "steamSource": "Steam 商店",
+      "box": 9.5,
+      "boxCount": 1501,
+      "boxSource": "小黑盒游戏页",
+      "boxUrl": "https://api.xiaoheihe.cn/game/get_game_detail_share/?steam_appid=2239150",
+      "paths": [
+        "Thronefall.exe"
+      ]
+    },
+    {
+      "title": "Monster Train 2",
+      "zh": "怪物火车 2",
+      "genre": "卡牌构筑",
+      "dev": "Shiny Shoe",
+      "appid": "2742830",
+      "cover": "2742830-cover.webp",
+      "steam": 95,
+      "count": 8851,
+      "steamSource": "Steam 商店",
+      "box": 9.8,
+      "boxCount": 681,
+      "boxSource": "小黑盒游戏页",
+      "boxUrl": "https://api.xiaoheihe.cn/game/get_game_detail_share/?steam_appid=2742830",
+      "paths": [
+        "MonsterTrain2.exe"
+      ]
+    },
+    {
+      "title": "Brotato",
+      "zh": "土豆兄弟",
+      "genre": "动作生存",
+      "dev": "Blobfish",
+      "appid": "1942280",
+      "cover": "1942280-cover.webp",
+      "steam": 95,
+      "count": 114059,
+      "steamSource": "Steam 商店",
+      "box": 9.6,
+      "boxCount": 12999,
+      "boxSource": "小黑盒游戏页",
+      "boxUrl": "https://api.xiaoheihe.cn/game/get_game_detail_share/?steam_appid=1942280",
+      "paths": [
+        "Brotato.exe"
+      ]
+    },
+    {
+      "title": "Salt and Sanctuary",
+      "zh": "盐与避难所",
+      "genre": "动作角色扮演",
+      "dev": "Ska Studios",
+      "appid": "283640",
+      "cover": "283640-cover.webp",
+      "steam": 89,
+      "count": 20192,
+      "steamSource": "Steam 商店",
+      "box": 8.7,
+      "boxCount": 1795,
+      "boxSource": "小黑盒游戏页",
+      "boxUrl": "https://api.xiaoheihe.cn/game/get_game_detail_share/?steam_appid=283640",
+      "paths": [
+        "Salt.exe"
+      ]
+    },
+    {
+      "title": "Dunjungle",
+      "zh": "丛林地牢",
+      "genre": "动作冒险",
+      "dev": "Bruno Bombardi",
+      "appid": "1589570",
+      "cover": "1589570-cover.webp",
+      "steam": 96,
+      "count": 692,
+      "steamSource": "Steam 商店",
+      "box": 8.4,
+      "boxCount": 62,
+      "boxSource": "小黑盒游戏页",
+      "boxUrl": "https://api.xiaoheihe.cn/game/get_game_detail_share/?steam_appid=1589570",
+      "paths": [
+        "Dunjungle.exe"
+      ]
+    },
+    {
+      "title": "A=B",
+      "zh": "A=B",
+      "genre": "编程解谜",
+      "dev": "Artless Games",
+      "appid": "1720850",
+      "cover": "1720850-cover.webp",
+      "steam": 95,
+      "count": 920,
+      "steamSource": "Steam 商店",
+      "box": 9.0,
+      "boxCount": 23,
+      "boxSource": "小黑盒游戏页",
+      "boxUrl": "https://api.xiaoheihe.cn/game/get_game_detail_share/?steam_appid=1720850",
+      "paths": [
+        "A=B.exe"
+      ]
+    }
+  ]
+}

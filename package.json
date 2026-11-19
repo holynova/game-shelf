@@ -1,0 +1,15 @@
+{
+  "name": "game-shelf",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gamefolio Windows game library and interactive web demo",
+  "scripts": {
+    "build": "python scripts/build_public.py",
+    "dev": "npm run build && wrangler dev --config wrangler.jsonc",
+    "deploy:check": "npm run build && wrangler deploy --dry-run --config wrangler.jsonc",
+    "deploy": "npm run build && wrangler deploy --config wrangler.jsonc"
+  },
+  "devDependencies": {
+    "wrangler": "4.128.0"
+  }
+}
