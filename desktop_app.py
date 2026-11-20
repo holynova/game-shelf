@@ -11,7 +11,7 @@ from urllib.request import url2pathname
 
 import webview
 from PIL import Image, ImageOps
-from desktop_library import Library
+from desktop_library import COVER_LOOKUP_VERSION, Library
 
 ROOT = Path(__file__).resolve().parent
 HOME = Path(os.environ.get('GAMEFOLIO_DATA_DIR',Path(os.environ['LOCALAPPDATA'])/'Gamefolio'))
@@ -87,11 +87,13 @@ class DesktopAPI:
         lib=self._check()
         with lib.lock:
             game=lib._game(title).copy()
-        details, artwork=lookup(game)
+            roots=list(lib.state['roots'])
+        details, artwork=lookup(game,roots)
         with lib.lock:
             game=lib._game(title)
             game.update(details)
             lib.state.setdefault('checked',{})[title]=time.time()
+            lib.state.setdefault('coverLookupVersion',{})[title]=COVER_LOOKUP_VERSION
             lib.state['overrides'].setdefault(title,{}).update(details)
             if artwork is not None:
                 name=hashlib.sha256(('steam:'+title).encode()).hexdigest()[:24]+'.webp'

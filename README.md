@@ -14,6 +14,8 @@ Gamefolio is a portable Windows game library. Add folders, launch games from the
 
 解压完整 ZIP，保留 `_internal` 目录并运行 `Gamefolio.exe`。需要系统 WebView2。联网更新评分时会查询相应游戏名。Web analytics run on the public demo only.
 
+扫描后，尚无封面的游戏会在后台补图。游匣会去掉目录名末尾的版本号，结合启动程序名和 Unity 安装信息核对 Steam 条目，再下载游戏库封面。对于能识别的 PlayStation 安装目录，游匣会读取包内的游戏图标。自动匹配仍有遗漏时，可在游戏详情中点「更换封面」选择本地图片，自选图片优先显示。
+
 Windows x64 · Python 3.12 · Node.js
 
 ```powershell

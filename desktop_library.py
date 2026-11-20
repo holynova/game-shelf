@@ -21,6 +21,7 @@ SKIP_DIRS = {'engine', 'plugins', 'redist', 'redists', '_commonredist', 'support
 JUNK = re.compile(r'unins|uninstall|setup|installer|redist|crash|helper|trainer|\.part\d+|'
                   r'reporter|prereq|updater|dotnet|vc_redist|修改器|卸载|zadig|dxdiag', re.I)
 GENERIC = {'game.exe','launcher.exe','开始游戏.exe','启动游戏.exe','play.exe'}
+COVER_LOOKUP_VERSION = 3
 
 
 def normalized(name):
@@ -169,14 +170,16 @@ class Library:
             for g in result['games']:
                 t=g['title']
                 g['lastOpened']=self.state.get('lastOpened',{}).get(t,0)
-                g['needsLookup']=(not g.get('cover') and not self.state.get('downloaded',{}).get(t)
-                                  and time.time()-self.state.get('checked',{}).get(t,0)>86400)
                 g['entries']=[dict(id=entry_id(t,p),path=p,preferred=p==self.state['defaults'].get(t)) for p in g['paths']]
-                custom=self.state['custom'].get(t) or self.state.get('downloaded',{}).get(t)
-                if custom and (self.home/'covers'/custom).is_file():
+                for source,custom in [('自选封面',self.state['custom'].get(t)),(g.get('coverSource') or 'Steam 游戏库',self.state.get('downloaded',{}).get(t))]:
+                    if not custom or not (self.home/'covers'/custom).is_file():continue
                     key='custom-'+custom
                     result['images'][key]='data:image/webp;base64,'+base64.b64encode((self.home/'covers'/custom).read_bytes()).decode()
-                    g.update(cover=key,coverSource='自选封面' if t in self.state['custom'] else 'Steam 游戏库')
+                    g.update(cover=key,coverSource=source)
+                    break
+                g['needsLookup']=not g.get('cover') and (
+                    self.state.get('coverLookupVersion',{}).get(t)!=COVER_LOOKUP_VERSION or
+                    time.time()-self.state.get('checked',{}).get(t,0)>86400)
             result['storage']=self.usage
             return result
 

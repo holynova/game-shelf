@@ -2,11 +2,12 @@
 import json
 import shutil
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
-from desktop_library import Library, entry_id
+from desktop_library import COVER_LOOKUP_VERSION, Library, entry_id
 
 class LibraryTests(unittest.TestCase):
     def setUp(self):
@@ -65,6 +66,23 @@ class LibraryTests(unittest.TestCase):
         outside.touch()
         with self.assertRaises(ValueError):
             self.lib.relink('Puzzle',outside)
+
+    def test_cover_retry_after_upgrade_and_custom_priority(self):
+        self.file('Puzzle/Puzzle.exe')
+        self.lib.scan()
+        state=self.lib.state
+        state['checked']={'Puzzle':time.time()}
+        state['downloaded']={'Puzzle':'automatic.webp'}
+        self.assertTrue(self.lib.view()['games'][0]['needsLookup'])
+        state['coverLookupVersion']={'Puzzle':COVER_LOOKUP_VERSION}
+        self.assertFalse(self.lib.view()['games'][0]['needsLookup'])
+        covers=self.home/'covers'
+        covers.mkdir()
+        (covers/'automatic.webp').write_bytes(b'automatic')
+        state['custom']['Puzzle']='chosen.webp'
+        self.assertEqual(self.lib.view()['games'][0]['cover'],'custom-automatic.webp')
+        (covers/'chosen.webp').write_bytes(b'chosen')
+        self.assertEqual(self.lib.view()['games'][0]['coverSource'],'自选封面')
 
     def test_custom_root_and_storage(self):
         other=Path(self.temp.name)/'Other'
