@@ -39,12 +39,13 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--ui-only',action='store_true')
     parser.add_argument('--public',action='store_true',help='Use the sample catalog and an empty library on first launch')
+    parser.add_argument('--distpath',type=Path,default=ROOT/'release',help='Destination for the Windows application folder')
     args=parser.parse_args()
     prepare(args.public)
     if not args.ui_only:
         subprocess.run([sys.executable,'-m','PyInstaller','--noconfirm','--onedir','--windowed',
             '--name','Gamefolio','--icon',str(UI/'gamefolio.ico'),'--add-data',str(UI/'desktop.html')+';.',
             '--add-data',str(UI/'gamefolio.ico')+';.','--add-data',str(UI/'snapshot.json')+';.',
-            '--distpath',str(ROOT/'release'),'--workpath',str(ROOT/'build'/'bundle'),
+            '--distpath',str(args.distpath.resolve()),'--workpath',str(ROOT/'build'/'bundle'),
             '--specpath',str(ROOT/'build'),'--exclude-module','pywinauto','--exclude-module','tkinter',
             str(ROOT/'desktop_app.py')],cwd=ROOT,check=True)

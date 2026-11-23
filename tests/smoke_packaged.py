@@ -10,7 +10,7 @@ from pywinauto import Application
 from pywinauto.timings import wait_until
 
 ROOT=Path(__file__).resolve().parents[1]
-EXE=ROOT/'release'/'Gamefolio'/'Gamefolio.exe'
+EXE=Path(os.environ.get('GAMEFOLIO_TEST_EXE', ROOT/'release'/'Gamefolio'/'Gamefolio.exe'))
 
 def eventually(predicate, timeout=30):
     wait_until(timeout,0.2,predicate)
@@ -32,7 +32,12 @@ def main():
         copyfile(exe,folders[2]/'universe.exe')
         copyfile(exe,folders[2]/'setup.exe')
         (home/'library.json').write_text(json.dumps(dict(roots=[str(root)])),encoding='utf8')
-        env=dict(os.environ,GAMEFOLIO_DATA_DIR=str(home),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--force-renderer-accessibility')
+        env=dict(os.environ,GAMEFOLIO_DATA_DIR=str(home),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--force-renderer-accessibility --remote-debugging-port=0')
+        # Exercise the shipping runtime without a system Python or virtual environment on PATH.
+        win_dir=Path(os.environ['SystemRoot'])
+        env['PATH']=os.pathsep.join(map(str,(win_dir/'System32',win_dir)))
+        for key in ('PYTHONHOME','PYTHONPATH','VIRTUAL_ENV'):
+            env.pop(key,None)
         process=subprocess.Popen([str(EXE)],env=env,cwd=base)
         win=None
         try:
@@ -74,8 +79,7 @@ def main():
             recent=win.child_window(title='最近打开',control_type='RadioButton',found_index=0)
             def density_slider():
                 return win.child_window(title='每行游戏数量',control_type='Slider',found_index=0).wrapper_object()
-            density_slider().set_focus()
-            density_slider().type_keys('{HOME}')
+            subprocess.run(['node',str(ROOT/'tests'/'set_gallery_density.mjs'),str(home)],check=True,timeout=15)
             eventually(lambda:density_slider().iface_range_value.CurrentValue==2)
             recent.wrapper_object().select()
             def first_cover():

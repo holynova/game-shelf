@@ -132,7 +132,12 @@ def main():
         webview.start(gui='edgechromium',private_mode=False,storage_path=str(HOME/'WebView2'),
                       icon=str(PAGE.parent/'gamefolio.ico'))
     except Exception as exc:
-        ctypes.windll.user32.MessageBoxW(0, str(exc)+'\n请确认 Microsoft Edge WebView2 Runtime 已安装。',TITLE,16)
+        message=str(exc)
+        if 'Python.Runtime.Loader.Initialize' in message:
+            message+='\n\n游匣自带的 .NET 组件加载失败。请运行游匣 Windows 安装程序以修复程序文件。'
+        elif 'webview2' in message.casefold():
+            message+='\n\n请运行游匣 Windows 安装程序检查 WebView2 Runtime。'
+        ctypes.windll.user32.MessageBoxW(0,message,TITLE,16)
     finally:
         if handle: kernel.CloseHandle(ctypes.c_void_p(handle))
 
