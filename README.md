@@ -6,7 +6,7 @@ Gamefolio is a Windows game library. Add folders, launch games from their covers
 
 ![游匣示例游戏库 / Interactive gallery](./assets/screenshot.png)
 
-[下载 Windows x64 / Download](https://github.com/holynova/game-shelf/releases/latest) · [在线体验 / Cloudflare Demo](https://game-shelf.xiaosang.cc/) · [GitHub Repo](https://github.com/holynova/game-shelf)
+[下载轻量版 · 16.7 MiB](https://github.com/holynova/game-shelf/releases/download/v1.0.2/Gamefolio-1.0.2-Windows-x64-Online-Setup.exe) · [完整离线包 · 299.2 MiB](https://github.com/holynova/game-shelf/releases/download/v1.0.2/Gamefolio-1.0.2-Windows-x64-Setup.exe) · [在线体验 / Cloudflare Demo](https://game-shelf.xiaosang.cc/) · [GitHub Repo](https://github.com/holynova/game-shelf)
 
 <img src="./assets/qr.png" width="150" alt="扫码打开在线示例库">
 
@@ -16,6 +16,8 @@ Windows 10 1903 及以上、Windows 11 的 Intel/AMD 64 位电脑可运行离线
 
 扫描后，尚无封面的游戏会在后台补图。游匣会去掉目录名末尾的版本号，结合启动程序名和 Unity 安装信息核对 Steam 条目，再下载游戏库封面。对于能识别的 PlayStation 安装目录，游匣会读取包内的游戏图标。自动匹配仍有遗漏时，可在游戏详情中点「更换封面」选择本地图片，自选图片优先显示。
 
+轻量安装包的文件名以 `-Online-Setup.exe` 结尾，同样自带 Python。已有受支持版本的 WebView2 时可离线安装，缺少或版本过旧时会通过微软引导程序联网补装。在无法联网且缺少 WebView2 的电脑上，请使用完整离线包。
+
 从源码开发时需要 Windows x64、Python 3.12 和 Node.js。构建离线安装包另需 Inno Setup 6.7.4，把 ISCC.exe 加入 PATH 或通过 `-Compiler` 指定路径。
 
 ```powershell
@@ -23,6 +25,7 @@ py -3.12 -m venv .venv
 .venv/Scripts/python.exe -m pip install -r requirements-desktop.txt
 .venv/Scripts/python.exe -m unittest discover -s tests
 ./scripts/build_installer.ps1
+./scripts/build_installer.ps1 -Online
 npm ci
 npm run dev
 ```

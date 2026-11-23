@@ -14,9 +14,15 @@ UninstallDisplayIcon={app}\Gamefolio.exe
 SetupIconFile={#IconFile}
 WizardStyle=modern
 OutputDir={#OutputDirectory}
+#ifdef OnlineInstaller
+OutputBaseFilename=Gamefolio-{#GameVersion}-Windows-x64-Online-Setup
+Compression=lzma2/max
+SolidCompression=yes
+#else
 OutputBaseFilename=Gamefolio-{#GameVersion}-Windows-x64-Setup
 Compression=lzma2/fast
 SolidCompression=no
+#endif
 SetupLogging=yes
 
 [Languages]
@@ -24,8 +30,8 @@ Name: "zh"; MessagesFile: "{#ChineseLanguage}"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "{#AppDirectory}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#WebViewInstaller}"; DestName: "WebView2Setup.exe"; Flags: dontcopy nocompression
+Source: "{#AppDirectory}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{userprograms}\游匣 Gamefolio"; Filename: "{app}\Gamefolio.exe"; WorkingDir: "{app}"
@@ -38,8 +44,13 @@ zh.NetMissing=请先通过 Windows 更新安装或修复 Microsoft .NET Framewor
 en.NetMissing=Install or repair Microsoft .NET Framework 4.8 or newer through Windows Update, then run Setup again.
 zh.RuntimeStatus=正在安装 Microsoft Edge WebView2 Runtime…
 en.RuntimeStatus=Installing Microsoft Edge WebView2 Runtime…
+#ifdef OnlineInstaller
+zh.RuntimeFailed=WebView2 Runtime 未能完成安装。请检查网络连接后重试，或使用游匣离线安装包。微软安装程序返回码为 %1。
+en.RuntimeFailed=WebView2 Runtime setup could not finish. Check your network connection or use the Gamefolio offline installer. Microsoft installer result: %1.
+#else
 zh.RuntimeFailed=WebView2 Runtime 未能完成安装。请重启电脑后重试。安装日志中的微软返回码为 %1。
 en.RuntimeFailed=WebView2 Runtime setup did not complete. Restart Windows and try again. Microsoft installer result: %1.
+#endif
 zh.RuntimeRestart=WebView2 需要重启。请重启 Windows，再次打开游匣安装程序。
 en.RuntimeRestart=Restart Windows to finish installing WebView2, then run Gamefolio Setup again.
 
