@@ -99,6 +99,22 @@ class LibraryTests(unittest.TestCase):
         self.assertFalse(self.lib.view()['games'])
         self.assertTrue((folder/'New Title.exe').exists())
 
+    def test_scan_reports_real_counts_and_phases(self):
+        self.file('Puzzle/Puzzle.exe')
+        self.file('Puzzle/setup.exe')
+        self.file('Puzzle/levels/level.data')
+        roots=self.lib.state['roots']
+        roots.append(str(Path(self.temp.name)/'Offline'))
+        progress=[]
+        result=self.lib.scan(progress.append)
+        first=progress[0]
+        self.assertEqual((first['phase'],first['index'],first['total'],first['root']),
+                         ('walking',1,2,str(self.root)))
+        self.assertTrue(any(p['phase']=='matching' and p['executables']==1 for p in progress))
+        self.assertEqual((progress[-1]['phase'],progress[-1]['folders'],progress[-1]['games']),
+                         ('finishing',3,1))
+        self.assertEqual(result['offline'],[roots[-1]])
+
     def test_uninstalled_packages_and_explorer(self):
         installed=self.file('Puzzle/Puzzle.exe')
         self.file('Puzzle/downloads/AnotherGame.iso')

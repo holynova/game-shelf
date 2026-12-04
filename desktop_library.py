@@ -52,10 +52,12 @@ def under(path, roots):
     return any(path.is_relative_to(Path(root)) for root in roots)
 
 
-def exe_files(root):
+def exe_files(root, visit=None):
     stack = [root]
     while stack:
         folder = stack.pop()
+        if visit is not None:
+            visit(folder)
         try:
             with os.scandir(folder) as entries:
                 for item in entries:
@@ -99,14 +101,36 @@ class Library:
     def _save(self):
         atomic_json(self.file, self.state)
 
-    def scan(self):
+    def scan(self, on_progress=None):
         with self.lock:
             groups = {}
             uncertain = set()
             offline = []
+            folders = executables = 0
+            roots = self.state['roots']
+            index = 0
+            root = None
+            last_report = 0.
+
+            def report(phase, path=None, force=False):
+                nonlocal last_report
+                now = time.monotonic()
+                if on_progress is None or (not force and now-last_report < .15):
+                    return
+                last_report = now
+                on_progress(dict(phase=phase, root=str(root) if root else '', index=index,
+                                 total=len(roots), path=str(path) if path else '',
+                                 folders=folders, executables=executables, games=len(groups)))
+
+            def visit(folder):
+                nonlocal folders
+                folders += 1
+                report('walking', folder)
+
             manual_titles={str(Path(p)).casefold():title for title,paths in self.state['manual'].items() for p in paths}
-            for value in self.state['roots']:
+            for index, value in enumerate(roots, start=1):
                 root = Path(value)
+                report('walking', root, force=True)
                 if not root.is_dir():
                     offline.append(value)
                     for game in self.state['games']:
@@ -116,11 +140,14 @@ class Library:
                                 if game.get('candidate'): uncertain.add(game['title'])
                     continue
                 installs = {}
-                for exe in exe_files(root):
+                for exe in exe_files(root, visit if on_progress is not None else None):
+                    executables += 1
                     rel = exe.relative_to(root)
                     folder = root if len(rel.parts)==1 else root/rel.parts[0]
                     installs.setdefault(folder, []).append(exe)
+                report('matching', root, force=True)
                 for folder, files in installs.items():
+                    report('matching', folder)
                     folder_title = self.folder_titles.get(folder.name.casefold())
                     matched = False
                     for exe in files:
@@ -151,6 +178,7 @@ class Library:
             for title, path in self.state['defaults'].items():
                 if title not in groups and under(Path(path), self.state['roots']):
                     groups[title] = {path}
+            report('finishing', force=True)
             items=[]
             for title,paths in groups.items():
                 g = dict(self.meta.get(title, dict(title=title, zh=title, genre='本地游戏')))
@@ -183,23 +211,23 @@ class Library:
             result['storage']=self.usage
             return result
 
-    def add_root(self, path):
+    def add_root(self, path, on_progress=None):
         with self.lock:
             root=Path(path).resolve(strict=True)
             if not root.is_dir(): raise ValueError('请选择游戏目录。')
             for old in map(Path,self.state['roots']):
-                if old==root: return self.scan()
+                if old==root: return self.scan(on_progress)
                 if root.is_relative_to(old) or old.is_relative_to(root): raise ValueError('该目录与现有扫描目录重叠。')
             self.state['roots'].append(str(root))
-            return self.scan()
+            return self.scan(on_progress)
 
-    def remove_root(self, root):
+    def remove_root(self, root, on_progress=None):
         with self.lock:
             if root in self.state['roots']: self.state['roots'].remove(root)
             if root in self.state['disabled']: self.state['disabled'].remove(root)
             self.usage['roots']=[r for r in self.usage['roots'] if r['path']!=root]
             atomic_json(self.home/'storage.json',self.usage)
-            return self.scan()
+            return self.scan(on_progress)
 
     def setting(self, key, value, on):
         with self.lock:

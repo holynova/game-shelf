@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -25,6 +26,8 @@ class DesktopAPI:
     def __init__(self, library):
         self._library = library
         self._window = None
+        self._scan_lock = threading.Lock()
+        self._scan_progress = None
 
     def _check(self):
         url = urlsplit(self._window.get_current_url() or '')
@@ -32,17 +35,27 @@ class DesktopAPI:
             raise ValueError('请从游匣主窗口使用此功能。')
         return self._library
 
+    def _scan(self, action, *args):
+        with self._scan_lock:
+            try:
+                return action(*args, on_progress=lambda state: setattr(self, '_scan_progress', state))
+            finally:
+                self._scan_progress = None
+
+    def scan_progress(self):
+        self._check()
+        return self._scan_progress
+
     def load_library(self):
-        lib=self._check()
-        return lib.scan()
+        return self._scan(self._check().scan)
 
     def add_directory(self):
         lib=self._check()
         selection=self._window.create_file_dialog(webview.FileDialog.FOLDER)
-        return lib.add_root(selection[0]) if selection else None
+        return self._scan(lib.add_root, selection[0]) if selection else None
 
     def forget_directory(self, root):
-        return self._check().remove_root(root)
+        return self._scan(self._check().remove_root, root)
 
     def preference(self,key,value,on):
         self._check().setting(key,value,bool(on))

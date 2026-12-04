@@ -138,8 +138,8 @@ function compareRatings(a,b) {
   return left.group-right.group || right.value-left.value || a.zh.localeCompare(b.zh,'zh-CN');
 }function card(g) {
   const duplicate = g.paths.length > 1 ? `<span class="flag">${g.paths.length} 处安装</span>` : '';
+  if(nativeMode)return desktopCard(g,duplicate);
   const artwork = artTag(g.cover) || `<span class="folio">${esc(g.title)}</span>`;
-  if(nativeMode)return desktopCard(g,artwork,duplicate);
   return `<article class="card native-card"><button class="poster${coverClass(g)}" data-detail="${ix(g)}" aria-label="${esc(g.zh)} · 详情">${artwork}${duplicate}</button><button class="game-details" data-detail="${ix(g)}"><h3>${esc(g.zh)}</h3></button>${ratings(g)}</article>`;
 }
 function railButton(value, label, glyph) {
@@ -152,7 +152,8 @@ function gallery() {
     ${railButton('all','全部游戏','list')}${railButton('fav','我的收藏','heart')}
     <div class="rail-roots">${dirs.map(r => railButton(r,r,'folder')).join('')}</div></aside>
     <main class="wrap"><div class="sectionhead"><h1>${esc(scopeLabel())}</h1><span class="counter">${list.length} 款游戏</span>
-    ${columnControl()}<span class="spacer"></span>${sortControl()}</div><div class="game-scroll" tabindex="0" role="region" aria-label="游戏列表">${list.length?`<div class="grid">${list.map(card).join('')}</div>`:empty()}</div></main></div>`;
+    ${columnControl()}<span class="spacer"></span>${sortControl()}</div>${nativeMode?desktopGalleryStatus(list):''}
+    <div class="game-scroll" tabindex="0" role="region" aria-label="游戏列表">${list.length?`<div class="grid">${list.map(card).join('')}</div>`:nativeMode&&!sourceRoots.length?desktopEmpty():empty()}</div></main></div>`;
 }
 let previousListKey='',listScroll=0;
 function render(){
@@ -163,6 +164,7 @@ function render(){
  previousListKey=key;
  const focus=document.activeElement;
  $('#stage').innerHTML=activeView==='storage'?storagePage():gallery();
+ if(nativeMode)paintScanProgress();
  sizeGallery();
  const next=$('.game-scroll');
  if(next)next.scrollTop=listScroll;
