@@ -1,17 +1,43 @@
 'use strict';
 let nativeBusy=false, gameStarting=false, scanState=null;
 const pendingLookup=new Set();
-function applyLibrary(data){
+function applyLibrary(data,source='update'){
  if(!data)return;
+ const initial=source==='initial';
+ snapshot.lastScanAt=data.lastScanAt;
+ if(initial){
+  disabled.clear();data.disabled.forEach(value=>disabled.add(value));
+  favorites.clear();data.favorites.forEach(value=>favorites.add(value));
+ }else{
+  // Local actions can finish while a large scan response is crossing the bridge.
+  for(const root of disabled)if(!data.roots.includes(root))disabled.delete(root);
+  const previous=new Map(snapshot.games.map(game=>[game.title,game]));
+  for(const game of data.games){
+   const old=previous.get(game.title);
+   if(old&&old.lastOpened>game.lastOpened){
+    game.lastOpened=old.lastOpened;
+    const preferred=old.entries.find(entry=>entry.preferred);
+    if(preferred)game.entries.forEach(entry=>entry.preferred=entry.id===preferred.id);
+   }
+  }
+ }
+ const unchanged=source==='auto'&&snapshot.games.length&&JSON.stringify(snapshot.games)===JSON.stringify(data.games);
  snapshot.roots=data.roots;snapshot.games=data.games;snapshot.offline=data.offline;
  sourceRoots.splice(0,sourceRoots.length,...data.roots);
- disabled.clear();data.disabled.forEach(value=>disabled.add(value));
- favorites.clear();data.favorites.forEach(value=>favorites.add(value));
  Object.assign(art,data.images);
- usage=data.storage;
+ if(initial||data.storage.measured>=usage.measured)usage=data.storage;
  if(!['all','fav',...data.roots].includes(scope)||disabled.has(scope))scope='all';
- rebuild();render();
- scheduleLookup();
+ if(!unchanged){rebuild();render()}
+ refreshGameDialog();
+}
+function refreshGameDialog(){
+ // Dialog controls refer to positions in games, which may have changed.
+ if($('#panel').open&&detailTitle){
+  const current=games.find(g=>g.title===detailTitle);
+  if(!current)$('#panel').close();
+  else if($('#panel [data-locate]'))entryPicker(current,$('#panel').dataset.missing==='true');
+  else details(current,$('#panel .notice')?.textContent);
+ }
 }
 let enriching=false;
 const attempted=new Set();
@@ -20,9 +46,10 @@ function coverPending(game){
 }
 function desktopGalleryStatus(list){
  const count=list.filter(coverPending).length;
- return `<div data-scan-region hidden></div>${count?`<p class="cover-status" role="status">正在补齐游戏封面 · 剩余 ${count} 款</p>`:''}`;
+ return `${snapshot.games.length?'':'<div data-scan-region hidden></div>'}${count?`<p class="cover-status" role="status">正在补齐游戏封面 · 剩余 ${count} 款</p>`:''}`;
 }
 function desktopEmpty(){
+ if(sourceRoots.length)return nativeBusy?'':empty();
  return nativeBusy?'':`<div class="empty"><p>选择游戏所在的目录，开始扫描本地游戏。</p><button class="btn primary" data-native="add">${icon('plus')}添加游戏目录</button></div>`;
 }
 async function scheduleLookup(){
@@ -44,10 +71,7 @@ async function scheduleLookup(){
    }catch{ /* Manual refresh remains available from the game details. */ }
    finally{
     pendingLookup.delete(game.title);
-    const input=$('#search'),focused=input&&document.activeElement===input;
-    const cursor=focused?input.selectionStart:0;
     rebuild();render();
-    if(focused&&$('#search')){$('#search').focus();$('#search').setSelectionRange(cursor,cursor)}
    }
   }
  }finally{enriching=false}
@@ -74,6 +98,8 @@ for(const type of ['load','error']){
  },true);
 }
 function paintScanProgress(){
+ const note=$('.scan-note');
+ if(note)note.hidden=!scanState||!snapshot.games.length||scanState.phase==='picking';
  for(const region of document.querySelectorAll('[data-scan-region]')){
   region.hidden=!scanState;
   if(!scanState){region.replaceChildren();continue}
@@ -99,7 +125,7 @@ async function trackScan(operation){
    const progress=await pywebview.api.scan_progress();
    if(active&&progress){scanState=progress;paintScanProgress()}
   }catch{ /* The scan result still reports success or failure. */ }
-  if(active)setTimeout(poll,200);
+  if(active)setTimeout(poll,300);
  }
  void poll();
  try{return await operation()}
@@ -107,7 +133,11 @@ async function trackScan(operation){
 }
 function desktopRoots(message=''){
  detailTitle='';
- const rows=sourceRoots.map((path,i)=>`<div class="rootline"><label><input type="checkbox" data-drive="${i}" ${disabled.has(path)?'':'checked'} ${nativeBusy?'disabled':''}> <span class="path">${esc(path)}</span></label><span class="spacer"></span>${snapshot.offline?.includes(path)?'<small>目录离线</small>':''}<button class="smallbtn" data-forget="${i}" ${nativeBusy?'disabled':''}>移出库</button></div>`).join('');
+ if(nativeBusy)message='关闭此窗口后，扫描会在后台继续。';
+ else if(!message&&sourceRoots.length&&snapshot.lastScanAt){
+  message=`上次全库扫描 · ${measureDate(snapshot.lastScanAt*1000)} · 满 6 小时后，下次启动时自动更新`;
+ }
+ const rows=sourceRoots.map((path,i)=>`<div class="rootline"><label><input type="checkbox" data-drive="${i}" ${disabled.has(path)?'':'checked'}> <span class="path">${esc(path)}</span></label><span class="spacer"></span>${snapshot.offline?.includes(path)?'<small>目录离线</small>':''}<button class="smallbtn" data-forget="${i}" ${nativeBusy?'disabled':''}>移出库</button></div>`).join('');
  show(`<div class="dialoghead"><h2>游戏目录</h2>${closeBtn()}</div>${rows||'<p class="hint">添加游戏所在的目录后，就能在收藏馆里看到它们。</p>'}<div data-scan-region hidden></div><div class="dlgfoot"><button class="btn primary" data-native="add" ${nativeBusy?'disabled':''}>${icon('plus')}添加目录</button><button class="btn" data-native="scan" ${nativeBusy||!sourceRoots.length?'disabled':''}>${icon('refresh')}重新扫描</button></div><p class="notice" role="status">${esc(message)}</p>`);
  paintScanProgress();
 }
@@ -116,9 +146,10 @@ function nativeActions(game){
 }
 function entryPicker(game,missing=false){
  detailTitle=game.title;
+ $('#panel').dataset.missing=String(missing);
  const list=game.entries.filter(e=>game.paths.includes(e.path));
  show(`<div class="dialoghead"><div><h2>${missing?'启动文件已失效':'选择启动入口'}</h2><small>${esc(game.zh)}</small></div>${closeBtn()}</div><p class="hint">${missing?'请重新定位游戏 EXE，或重新扫描游戏目录。':'选择一个入口启动。游匣会记住你的选择，以后点击封面直接运行。'}</p>${list.map(e=>`<div class="rootline"><span class="path">${esc(e.path)}${e.preferred?' · 默认':''}</span><span class="spacer"></span><button class="btn" data-entry="${esc(e.id)}">启动</button></div>`).join('')}
- <div class="dlgfoot"><button class="btn" data-locate="${ix(game)}">${icon('folder')}重新定位 EXE</button><button class="btn" data-native="scan">重新扫描</button></div><p class="notice" role="status"></p>`);
+ <div class="dlgfoot"><button class="btn" data-locate="${ix(game)}" ${nativeBusy?'disabled':''}>${icon('folder')}重新定位 EXE</button><button class="btn" data-native="scan" ${nativeBusy?'disabled':''}>重新扫描</button></div><p class="notice" role="status">${nativeBusy?'正在后台扫描，完成后可重新定位。':''}</p>`);
 }
 function nativeError(error){
  const message=String(error?.message||error||'操作失败。');
@@ -130,11 +161,17 @@ async function runGame(game,entry=null){
  gameStarting=true;
  try{
   const result=await pywebview.api.run_game(game.title,entry);
-  if(result.choose||result.missing)entryPicker(game,Boolean(result.missing));
+  if(result.choose||result.missing){
+   const current=games.find(item=>item.title===game.title);
+   if(current)entryPicker(current,Boolean(result.missing));
+   else feedback('游戏已从当前列表移出。');
+  }
   else if(result.started){
-   game.entries.forEach(e=>{if(entry)e.preferred=e.id===entry});
    const current=snapshot.games.find(item=>item.title===game.title);
-   if(current)current.lastOpened=result.lastOpened;
+   if(current){
+    current.lastOpened=result.lastOpened;
+    current.entries.forEach(e=>e.preferred=e.id===result.entry);
+   }
    rebuild();
    if($('#panel').open)$('#panel').close();
    if(order==='recent')render();
@@ -144,18 +181,23 @@ async function runGame(game,entry=null){
 }
 async function nativeDirectory(action,index){
  if(nativeBusy)return;
+ const automatic=action==='auto';
  nativeBusy=true;scanState={phase:action==='add'?'picking':'starting'};
- desktopRoots();
+ if(!automatic)desktopRoots();
+ else if(snapshot.games.length)paintScanProgress();
+ else render();
  let message='';
+ let result;
  try{
   const api=pywebview.api;
-  const result=await trackScan(()=>action==='scan'?api.load_library():action==='add'?api.add_directory():api.forget_directory(sourceRoots[index]));
-  applyLibrary(result);
-  if(result)message=scanSummary(result);
- }catch(e){message=String(e.message||e)}
+  result=await trackScan(()=>action==='add'?api.add_directory():action==='forget'?api.forget_directory(sourceRoots[index]):api.scan_library(automatic));
+  if(result&&(!automatic||result.offline.length))message=scanSummary(result);
+ }catch(e){message=automatic?'后台扫描失败，已保留上次的游戏库。可在目录管理中重试。':String(e.message||e)}
  finally{
-  nativeBusy=false;render();
-  if($('#panel').open&&!detailTitle)desktopRoots(message);
+  nativeBusy=false;
+  if(result)applyLibrary(result,action);
+  else{render();refreshGameDialog()}
+  if($('#panel[open] [data-scan-region]'))desktopRoots(message);
   else if(message)feedback(message);
   scheduleLookup();
  }
@@ -204,15 +246,15 @@ document.addEventListener('change',async event=>{
  catch(e){nativeError(e);desktopRoots()}
 });
 async function startDesktop(){
- if(nativeBusy)return;
- nativeBusy=true;scanState={phase:'starting'};render();
+ let cached;
  try{
-  const result=await trackScan(()=>pywebview.api.load_library());
-  nativeBusy=false;applyLibrary(result);
-  if(result.roots.length)feedback(scanSummary(result));
+  cached=await pywebview.api.load_library();
+  applyLibrary(cached,'initial');
  }catch(e){
-  nativeBusy=false;
   $('#stage').innerHTML=`<main class="wrap"><h1>无法读取本地游戏库</h1><p>${esc(e.message||e)}</p><button class="btn" onclick="startDesktop()">重试</button></main>`;
+  return;
  }
+ if(cached.scanDue)await nativeDirectory('auto');
+ else scheduleLookup();
 }
 if(window.pywebview?.api)startDesktop();else window.addEventListener('pywebviewready',startDesktop,{once:true});

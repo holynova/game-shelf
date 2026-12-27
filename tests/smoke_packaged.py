@@ -47,9 +47,10 @@ def main():
             def button(label):
                 return win.child_window(title=label,control_type='Button',found_index=0)
             def click(label):
-                ctrl=button(label)
-                ctrl.wait('exists enabled',timeout=18)
-                ctrl.wrapper_object().invoke()
+                def enabled_button():
+                    return next((b for b in win.descendants(title=label,control_type='Button')
+                                 if b.is_enabled()),None)
+                wait_until(18,0.2,enabled_button,op=lambda ctrl,_:ctrl is not None).invoke()
             def pick_path(path):
                 dialog=win.child_window(class_name='#32770',control_type='Window',found_index=0)
                 dialog.wait('visible',timeout=12)
@@ -127,6 +128,12 @@ def main():
             print('PASS native EXE picker, repaired launch, native directory picker and library import',flush=True)
             win.close()
             process.wait(10)
+            def scan_time():
+                return json.loads((home/'library.json').read_text(encoding='utf8'))['lastScanAt']
+            last_scan=scan_time()
+            added=more/'Dunjungle'
+            added.mkdir()
+            copyfile(exe,added/'Dunjungle.exe')
             process=subprocess.Popen([str(EXE)],env=env,cwd=base)
             app=Application(backend='uia').connect(process=process.pid,timeout=20)
             win=app.window(title='游匣 Gamefolio',control_type='Window',class_name_re='WindowsForms10[.]Window.*',visible_only=True,found_index=0)
@@ -138,6 +145,13 @@ def main():
             eventually(lambda:first_cover()=='启动 土豆兄弟')
             print('PASS recent order reacts to launches, theme and sort survive restart',flush=True)
             print('PASS saved launcher survives full process restart',flush=True)
+            assert scan_time()==last_scan and not button('启动 丛林地牢').exists(timeout=1)
+            click('目录管理')
+            click('重新扫描')
+            eventually(lambda:scan_time()>last_scan and button('重新扫描').is_enabled())
+            click('关闭')
+            eventually(lambda:button('启动 丛林地牢').exists())
+            print('PASS warm restart skips scan and manual refresh discovers new game',flush=True)
         except Exception:
             for marker in root.rglob('launched.txt'):
                 print('Fixture working directory:',repr(marker.read_text(encoding='utf8')), 'expected:',repr(str(marker.parent)),flush=True)

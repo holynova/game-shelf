@@ -148,12 +148,13 @@ function railButton(value, label, glyph) {
 function gallery() {
   const list = filtered();
   const dirs = sourceRoots.filter(root => !disabled.has(root));
-  return `${headerBar()}<div class="shelf-layout"><aside class="shelf-rail" aria-label="游戏库筛选">
+  return `<div class="shelf-layout"><aside class="shelf-rail" aria-label="游戏库筛选">
     ${railButton('all','全部游戏','list')}${railButton('fav','我的收藏','heart')}
-    <div class="rail-roots">${dirs.map(r => railButton(r,r,'folder')).join('')}</div></aside>
+    <div class="rail-roots">${dirs.map(r => railButton(r,r,'folder')).join('')}</div>
+    ${nativeMode?'<span class="scan-note" role="status" hidden>正在后台扫描</span>':''}</aside>
     <main class="wrap"><div class="sectionhead"><h1>${esc(scopeLabel())}</h1><span class="counter">${list.length} 款游戏</span>
     ${columnControl()}<span class="spacer"></span>${sortControl()}</div>${nativeMode?desktopGalleryStatus(list):''}
-    <div class="game-scroll" tabindex="0" role="region" aria-label="游戏列表">${list.length?`<div class="grid">${list.map(card).join('')}</div>`:nativeMode&&!sourceRoots.length?desktopEmpty():empty()}</div></main></div>`;
+    <div class="game-scroll" tabindex="0" role="region" aria-label="游戏列表">${list.length?`<div class="grid">${list.map(card).join('')}</div>`:nativeMode&&!snapshot.games.length?desktopEmpty():empty()}</div></main></div>`;
 }
 let previousListKey='',listScroll=0;
 function render(){
@@ -163,7 +164,9 @@ function render(){
  if(key!==previousListKey)listScroll=0;
  previousListKey=key;
  const focus=document.activeElement;
- $('#stage').innerHTML=activeView==='storage'?storagePage():gallery();
+ // Keep the live input (including an unfinished IME composition) during a refresh.
+ if(activeView==='gallery'&&focus?.id==='search')$('.shelf-layout').outerHTML=gallery();
+ else $('#stage').innerHTML=activeView==='storage'?storagePage():headerBar()+gallery();
  if(nativeMode)paintScanProgress();
  sizeGallery();
  const next=$('.game-scroll');
@@ -177,7 +180,14 @@ function show(content){const panel=$('#panel');panel.innerHTML=content;if(!panel
 const closeBtn=()=>`<button class="iconbtn" data-act="close" aria-label="关闭">${icon('close')}</button>`;
 function rootsDialog(){if(nativeMode)return desktopRoots();detailTitle='';show(`<div class="dialoghead"><div><h2>扫描目录</h2><small>勾选要在游戏库中展示的目录</small></div>${closeBtn()}</div>${sourceRoots.map((p,i)=>`<label class="rootline"><input type="checkbox" data-root="${i}" ${disabled.has(p)?'':'checked'}>${icon('disk')}<span><strong class="path">${esc(p)}</strong><small>${snapshot.roots.includes(p)?'本地扫描快照':'浏览器导入'}</small></span></label>`).join('')}<div class="dlgfoot"><button class="btn primary" data-act="add">${icon('plus')}扫描其他目录</button></div><p class="hint" style="margin-top:12px">内置目录使用本次扫描快照。选择其他目录后，浏览器会读取文件名并列出候选启动入口。</p>`)}
 function details(g,message=''){detailTitle=g.title;show(`<div class="dialoghead"><span class="kicker">GAME FILE / 游戏档案</span>${closeBtn()}</div><div class="detailhead">${thumb(g,'bookcover')}<div><h2>${esc(g.zh)}</h2><p>${esc(g.title)}</p><p>${esc([g.dev,g.genre].filter(Boolean).join(' · '))}</p>${g.coverSource?`<p>封面来源 · ${esc(g.coverSource)}</p>`:''}</div></div>${ratings(g)}${ratingSource(g)}<h3 class="detailsub">${g.candidate?'候选启动入口':'启动入口'} · ${g.paths.length}</h3>${g.paths.map((p,i)=>`<div class="rootline"><span class="path">${esc(p)}</span><span class="spacer"></span><button class="iconbtn" data-copy="${i}" aria-label="复制路径">${icon('copy')}</button></div>`).join('')}<div class="dlgfoot">${favButton(g,true)}<button class="btn" data-act="refresh" ${busy?'disabled':''}>${icon('refresh')}${busy?'正在查询…':(nativeMode?'更新评分与封面':'查询最新评分')}</button>${nativeMode?nativeActions(g):""}</div><p class="notice" role="status">${esc(message)}</p>`)}
-async function toggleFav(g){if(nativeMode){try{await pywebview.api.preference('favorites',g.title,!favorites.has(g.title))}catch(e){nativeError(e);return}}favorites.has(g.title)?favorites.delete(g.title):favorites.add(g.title);save('favorites',[...favorites]);render();if($('#panel').open&&detailTitle)details(g)}
+async function toggleFav(g){
+ const on=!favorites.has(g.title);
+ if(nativeMode){try{await pywebview.api.preference('favorites',g.title,on)}catch(e){nativeError(e);return}}
+ if(on)favorites.add(g.title);else favorites.delete(g.title);
+ save('favorites',[...favorites]);render();
+ const current=games.find(item=>item.title===g.title);
+ if(current&&$('#panel').open&&detailTitle===g.title)details(current);
+}
 async function refresh(g){if(nativeMode)return updateDesktopMetadata(g);if(busy)return;busy=true;details(g);let msg='本次没有取得匹配的评分。';
  try{const url='https://game-rating-lookup-api.holynova.workers.dev/api/ratings?q='+encodeURIComponent(g.title);const r=await fetch(url,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error();const j=await r.json(),id=String(j.matched?.appid||'');let changed=false;
  const matches=id&&(g.appid?id===g.appid:[norm(g.zh),norm(g.title)].includes(norm(j.matched?.name)));
@@ -208,7 +218,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(d.copy!=null){const p=games.find(v=>v.title===detailTitle)?.paths[Number(d.copy)];try{await navigator.clipboard.writeText(p);$('.notice').textContent='已复制启动路径。'}catch{$('.notice').textContent='请选中路径后按 Ctrl+C 复制。'}}
  else if(d.act==='close')$('#panel').close();else if(d.act==='roots')rootsDialog();else if(d.act==='add')$('#folder').click();else if(d.act==='refresh')refresh(games.find(g=>g.title===detailTitle))});
 document.addEventListener('input',e=>{if(e.target.id==='search'){search=e.target.value;if(e.isComposing)return;applySearch()}});
-function applySearch(){const pos=$('#search').selectionStart;render();$('#search').focus();$('#search').setSelectionRange(pos,pos)}
+function applySearch(){render()}
 document.addEventListener('compositionend',e=>{if(e.target.id==='search'){search=e.target.value;applySearch()}});
 document.addEventListener('change',e=>{const t=e.target;if(t.name==='order'){order=t.value;save('order',order);render()}else if(t.id==='scopes'){scope=t.value;render()}else if(t.dataset.root!=null){const r=sourceRoots[+t.dataset.root];if(t.checked)disabled.delete(r);else disabled.add(r);save('disabled',[...disabled]);if(disabled.has(scope))scope='all';rebuild();render()}else if(t.id==='folder'){importFolder([...t.files]);t.value=''}});
 $('#panel').addEventListener('click',e=>{if(e.target===$('#panel')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}});

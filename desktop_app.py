@@ -35,10 +35,10 @@ class DesktopAPI:
             raise ValueError('请从游匣主窗口使用此功能。')
         return self._library
 
-    def _scan(self, action, *args):
+    def _scan(self, action, *args, **kwargs):
         with self._scan_lock:
             try:
-                return action(*args, on_progress=lambda state: setattr(self, '_scan_progress', state))
+                return action(*args, **kwargs, on_progress=lambda state: setattr(self, '_scan_progress', state))
             finally:
                 self._scan_progress = None
 
@@ -47,7 +47,10 @@ class DesktopAPI:
         return self._scan_progress
 
     def load_library(self):
-        return self._scan(self._check().scan)
+        return self._check().view()
+
+    def scan_library(self, automatic=False):
+        return self._scan(self._check().scan, automatic=automatic)
 
     def add_directory(self):
         lib=self._check()
